@@ -34,16 +34,34 @@ java Mestre <id> <operacao> <voltas> [ip_proximo_no]
 
 ---
 
-## 3. Compilação
+## 3. Robustez e Melhorias Implementadas
+O código foi aprimorado com mecanismos de proteção e resiliência:
+
+1. **Validação Estrita de Argumentos:**
+   - Captura de `NumberFormatException` na leitura de `args`: impede que letras ou caracteres quebrem a aplicação com stacktrace no terminal.
+   - Validação de identificador: garante que o Mestre seja exclusivamente `id == 0` e os Escravos pertençam ao intervalo `1 <= id <= 3`.
+   - Validação de operação: aceita apenas `0` ou `1`, rejeitando qualquer outro valor com mensagem amigável.
+   - Validação de voltas: exige `voltas >= 1`, impedindo loops nulos ou negativos.
+
+2. **Prevenção de *Integer Overflow* (Tipo `long`):**
+   - O valor do token e o parsing de mensagens utilizam tipo primitivo `long` de 64 bits (`Long.parseLong`).
+   - Evita o estouro numérico de 32 bits em multiplicações sucessivas (`operacao == 1`), suportando com exatidão até 15 voltas de `*2` (sem zerar ou negativar o resultado).
+
+3. **Resiliência a Datagramas Inválidos:**
+   - Tratamento com `catch (NumberFormatException)` no recebimento de pacotes UDP. Caso chegue um pacote corrompido ou com texto não numérico, o erro é tratado e o bloco `finally` garante o fechamento do socket com `aSocket.close()`.
+
+---
+
+## 4. Compilação
 Na pasta do projeto, compile as duas classes Java:
 
 ```bash
-javac Escravo.java Mestre.java
+javac Mestre.java Escravo.java
 ```
 
 ---
 
-## 4. Execução (Cenários de Teste da Especificação)
+## 5. Execução (Cenários de Teste da Especificação)
 Abra **4 terminais** na pasta do projeto. Sempre inicie primeiro os **3 Escravos** (para que fiquem aguardando pacotes UDP nas portas `5001`, `5002` e `5003`) e, por último, inicie o **Mestre** (porta `5000`).
 
 ### Cenário 1 — Operação `0` (+1 em todos os nós) e `1` volta (Resultado esperado: `6`)
@@ -93,12 +111,26 @@ java Mestre 0 0 2
 
 ---
 
-## 5. Execução em Computadores Diferentes (Rede)
+## 6. Comprovação Matemática dos Testes
+
+Em todos os cenários, o token nasce no Mestre valendo **2**, percorre todos os nós no sentido horário (`0 -> 1 -> 2 -> 3 -> 0`) e o **Mestre também opera no fechamento de cada volta**:
+
+| Cenário | Comandos | Trajetória do Token | Resultado Final |
+| :--- | :--- | :--- | :---: |
+| **Teste 1 (Slide 21)**<br>Op 0 (+1), 1 Volta | `Escravo 1/2/3 0 1`<br>`Mestre 0 0 1` | Início: **2** &rarr; E1: `3` &rarr; E2: `4` &rarr; E3: `5` &rarr; Mestre: `6` | **6** |
+| **Teste 2 (Slide 22)**<br>Op 1 (*2), 1 Volta | `Escravo 1/2/3 1 1`<br>`Mestre 0 1 1` | Início: **2** &rarr; E1: `4` &rarr; E2: `8` &rarr; E3: `16` &rarr; Mestre: `32` | **32** |
+| **Teste 3 (Slide 24)**<br>Op 0 (+1), 2 Voltas | `Escravo 1/2/3 0 2`<br>`Mestre 0 0 2` | **Volta 1:** `2 -> 3 -> 4 -> 5 -> 6`<br>**Volta 2:** `6 -> 7 -> 8 -> 9 -> 10` | **10** |
+| **Teste Misto**<br>+1 e *2, 2 Voltas | `E1(0), E2(1), E3(0), M(1)`<br>2 voltas | **Volta 1:** `2 -> 3 -> 6 -> 7 -> 14`<br>**Volta 2:** `14 -> 15 -> 30 -> 31 -> 62` | **62** |
+| **Teste de Estresse**<br>Op 1 (*2), 8 Voltas | `Escravo 1/2/3 1 8`<br>`Mestre 0 1 8` | $2 \times 2^{32} = 2^{33}$ (graças ao tipo `long`, sem overflow) | **8589934592** |
+
+---
+
+## 7. Execução em Computadores Diferentes (Rede)
 
 Não edite o IP fixo dentro do código quando houver mais de um processo no mesmo PC — passe o IP de destino diretamente como **4º argumento** em cada terminal.
 
 ### Passo 1 — Descobrir o IP correto de cada PC
-No Windows, execute `ipconfig` e utilize o **Endereço IPv4** do adaptador **Wi-Fi** ou **Ethernet** ativo (evite pegar IPs de adaptadores virtuais como VirtualBox `192.168.56.x` ou WSL/Docker `172.x.x.x`).
+No Windows, execute `ipconfig` e utilize o **Endereço IPv4** do adaptador **Wi-Fi** ou **Ethernet** ativo (evite pegar IPs de adaptadores virtuais como VirtualBox `192.168.56.x` ou WSL/BlueStacks `172.x.x.x`).
 
 ### Passo 2 — Rodar em 2 PCs (2 processos em cada computador)
 Exemplo dividindo **Mestre + Escravo 1** no **PC A** e **Escravo 2 + Escravo 3** no **PC B** (sempre iniciando os Escravos antes do Mestre):
@@ -132,7 +164,7 @@ java Mestre 0 0 1 <IP_ESCRAVO_1>
 
 ---
 
-## 6. Solução de Problemas na Rede (Caso 1 PC não receba do outro)
+## 8. Solução de Problemas na Rede (Caso 1 PC não receba do outro)
 
 No protocolo **UDP**, `send()` não exibe erro quando o destino bloqueia o pacote — quem envia imprime `[DISPARO]`/`[REPASSE]` normalmente, mas o outro PC permanece travado em `Aguardando chegada do token...`. Verifique os 3 pontos abaixo:
 
