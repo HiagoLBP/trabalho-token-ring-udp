@@ -8,16 +8,37 @@ public class Escravo {
             return;
         }
 
-        int id = Integer.parseInt(args[0]);
-        int operacao = Integer.parseInt(args[1]);
-        int voltas = Integer.parseInt(args[2]);
+        int id = 0;
+        int operacao = 0;
+        int voltas = 0;
+
+        try {
+            id = Integer.parseInt(args[0]);
+            operacao = Integer.parseInt(args[1]);
+            voltas = Integer.parseInt(args[2]);
+        } catch (NumberFormatException e) {
+            System.out.println("Erro: <id>, <operacao> e <voltas> devem ser numeros inteiros.");
+            return;
+        }
+
+        if (id < 1 || id > 3) {
+            System.out.println("Erro: o ID do Escravo deve ser 1, 2 ou 3.");
+            return;
+        }
+        if (operacao != 0 && operacao != 1) {
+            System.out.println("Erro: operacao invalida. Use 0 (+1) ou 1 (*2).");
+            return;
+        }
+        if (voltas < 1) {
+            System.out.println("Erro: a quantidade de voltas deve ser maior ou igual a 1.");
+            return;
+        }
 
         int portaBase = 5000;
         int minhaPorta = portaBase + id;
-        int proximoId = (id + 1) % 4;
+        int proximoId = (id + 1) % 4; // % 4 
         int proximaPorta = portaBase + proximoId;
 
-        // Configuracao para execucao LOCAL (localhost) ou via rede (4o argumento)
         String proximoHost = "localhost";
         if (args.length >= 4) {
             proximoHost = args[3];
@@ -39,14 +60,14 @@ public class Escravo {
                 aSocket.receive(request);
 
                 String texto = new String(request.getData(), 0, request.getLength()).trim();
-                int token = Integer.parseInt(texto);
+                long token = Long.parseLong(texto);
                 String origemIp = request.getAddress().getHostAddress();
 
                 System.out.println(">>> [VOLTA " + volta + "/" + voltas + "] Token recebido: " + token + " (de " + origemIp + ":" + request.getPort() + ")");
 
                 Thread.sleep(800);
 
-                int tokenProcessado;
+                long tokenProcessado;
                 if (operacao == 0) {
                     tokenProcessado = token + 1;
                     System.out.println("    [OPERACAO 0] " + token + " + 1 = " + tokenProcessado);
@@ -70,6 +91,8 @@ public class Escravo {
             System.out.println("Socket: " + e.getMessage());
         } catch (IOException e) {
             System.out.println("IO: " + e.getMessage());
+        } catch (NumberFormatException e) {
+            System.out.println("Erro: pacote recebido nao contem um numero valido.");
         } catch (InterruptedException e) {
             System.out.println("Interrupcao: " + e.getMessage());
         } finally {

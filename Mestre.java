@@ -8,22 +8,43 @@ public class Mestre {
             return;
         }
 
-        int id = Integer.parseInt(args[0]);
-        int operacao = Integer.parseInt(args[1]);
-        int voltas = Integer.parseInt(args[2]);
+        int id = 0;
+        int operacao = 0;
+        int voltas = 0;
+
+        try {
+            id = Integer.parseInt(args[0]);
+            operacao = Integer.parseInt(args[1]);
+            voltas = Integer.parseInt(args[2]);
+        } catch (NumberFormatException e) { 
+            System.out.println("Erro: <id>, <operacao> e <voltas> devem ser numeros inteiros.");
+            return;
+        }
+
+        if (id != 0) {
+            System.out.println("Erro: o ID do Mestre deve ser 0.");
+            return;
+        }
+        if (operacao != 0 && operacao != 1) {
+            System.out.println("Erro: operacao invalida. Use 0 (+1) ou 1 (*2).");
+            return;
+        }
+        if (voltas < 1) {
+            System.out.println("Erro: a quantidade de voltas deve ser maior ou igual a 1.");
+            return;
+        }
 
         int portaBase = 5000;
         int minhaPorta = portaBase + id;
         int proximoId = 1;
         int proximaPorta = portaBase + proximoId;
 
-        // Configuracao para execucao LOCAL (localhost) ou via rede (4o argumento)
         String proximoHost = "localhost";
         if (args.length >= 4) {
             proximoHost = args[3];
         }
 
-        int token = 2;
+        long token = 2;
 
         DatagramSocket aSocket = null;
         try {
@@ -54,14 +75,14 @@ public class Mestre {
                 aSocket.receive(retorno);
 
                 String texto = new String(retorno.getData(), 0, retorno.getLength()).trim();
-                token = Integer.parseInt(texto);
+                token = Long.parseLong(texto);
                 String origemIp = retorno.getAddress().getHostAddress();
 
                 System.out.println("[RETORNO] Mestre recebeu token do Escravo 3: " + token + " (de " + origemIp + ":" + retorno.getPort() + ")");
 
                 Thread.sleep(800);
 
-                int tokenAntigo = token;
+                long tokenAntigo = token;
                 if (operacao == 0) {
                     token = token + 1;
                     System.out.println("[OPERACAO 0 MESTRE] " + tokenAntigo + " + 1 = " + token);
@@ -81,6 +102,8 @@ public class Mestre {
             System.out.println("Socket: " + e.getMessage());
         } catch (IOException e) {
             System.out.println("IO: " + e.getMessage());
+        } catch (NumberFormatException e) {
+            System.out.println("Erro: pacote recebido nao contem um numero valido.");
         } catch (InterruptedException e) {
             System.out.println("Interrupcao: " + e.getMessage());
         } finally {
